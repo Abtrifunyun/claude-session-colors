@@ -1,0 +1,6 @@
+{
+  "name": "abtrifunyun-mods",
+  "description": "Claude Code mods by Abtrifunyun",
+  "owner": { "name": "Abtrifunyun" },
+  "plugins": [{ "name": "session-colors", "source": "./" }]
+}

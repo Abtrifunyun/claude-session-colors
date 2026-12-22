@@ -1,0 +1,9 @@
+{
+  "name": "session-colors",
+  "version": "0.1.0",
+  "description": "/tint gives a session its own look: a color, a slow fade or stripes",
+  "author": { "name": "Abtrifunyun" },
+  "repository": "https://github.com/Abtrifunyun/claude-session-colors",
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}
