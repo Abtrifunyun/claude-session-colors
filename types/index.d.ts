@@ -9,6 +9,7 @@ export type SessionLook = {
   pattern?: SessionPattern
   brightness?: number
   opacity?: number
+  speed?: number
   fade?: { colors: string[]; isMoving: boolean }
 }
 

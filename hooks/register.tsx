@@ -5,6 +5,7 @@ import {
   COLORS,
   DEFAULT_BRIGHTNESS,
   DEFAULT_OPACITY,
+  DEFAULT_SPEED,
   FADES,
   SCENES,
   hexOf,
@@ -29,6 +30,7 @@ const USAGE = [
   `Either one also takes a preset: ${PRESET_NAMES}`,
   '/tint brightness <10-200>: how bright fade and stripes colors are (100 is normal)',
   '/tint opacity <0-100>: how solid the chat panel over fade and stripes is (0 is clear, 70 is the default)',
+  '/tint speed <1-600>: seconds each color lasts in a fade or moving stripes (1 is fastest, 15 is the default)',
   '/tint list: every color name',
   '/tint off: back to the normal look',
 ].join('\n')
@@ -37,13 +39,24 @@ const FOOTER = 'Any hex code works too, like #ff8800. Use them with fade or stri
 
 const LIST = [`Colors: ${Object.keys(COLORS).join(', ')}.`, `Presets: ${PRESET_NAMES}.`, FOOTER].join('\n')
 
-type Setting = 'brightness' | 'opacity'
+type Setting = 'brightness' | 'opacity' | 'speed'
 
 type Parsed = { look: SessionLook } | { text: string } | { setting: Setting; value: number | undefined }
 
-const SETTINGS: Record<string, Setting> = { brightness: 'brightness', bright: 'brightness', opacity: 'opacity' }
+const SETTINGS: Record<string, Setting> = {
+  brightness: 'brightness',
+  bright: 'brightness',
+  opacity: 'opacity',
+  speed: 'speed',
+}
 
-const RANGES: Record<Setting, readonly [number, number]> = { brightness: [10, 200], opacity: [0, 100] }
+const RANGES: Record<Setting, readonly [number, number]> = { brightness: [10, 200], opacity: [0, 100], speed: [1, 600] }
+
+const REFUSALS: Record<Setting, string> = {
+  brightness: 'Brightness takes a number from 10 to 200.',
+  opacity: 'Opacity takes a number from 0 to 100.',
+  speed: 'Speed takes a whole number of seconds per color, from 1 to 600.',
+}
 
 const unknown = (word: string) => ({
   text: `"${word}" isn't a color I know. /tint list shows the names, or use a hex code like #ff8800.`,
@@ -76,10 +89,11 @@ const parse = (args: string): Parsed => {
       return { setting, value: undefined }
     }
     const [low, high] = RANGES[setting]
-    const number = /^\d{1,3}%?$/.test(amount) ? parseInt(amount, 10) : Number.NaN
+    const shape = setting === 'speed' ? /^\d{1,3}s?$/ : /^\d{1,3}%?$/
+    const number = shape.test(amount) ? parseInt(amount, 10) : Number.NaN
 
     if (rest.length > 1 || Number.isNaN(number) || number < low || number > high) {
-      return { text: `${setting === 'brightness' ? 'Brightness' : 'Opacity'} takes a number from ${low} to ${high}.` }
+      return { text: REFUSALS[setting] }
     }
 
     return { setting, value: number }
@@ -135,10 +149,18 @@ const paint = async ($: EngineInterface, chosen: SessionLook): Promise<ThemeResu
 const settingsOf = (current: SessionLook | undefined): Pick<SessionLook, Setting> => ({
   ...(current?.brightness === undefined ? {} : { brightness: current.brightness }),
   ...(current?.opacity === undefined ? {} : { opacity: current.opacity }),
+  ...(current?.speed === undefined ? {} : { speed: current.speed }),
 })
 
-const SETTING_NAMES: Record<Setting, string> = { brightness: 'Brightness', opacity: 'Chat panel opacity' }
-const DEFAULTS: Record<Setting, number> = { brightness: DEFAULT_BRIGHTNESS, opacity: DEFAULT_OPACITY }
+const SETTING_NAMES: Record<Setting, string> = { brightness: 'Brightness', opacity: 'Chat panel opacity', speed: 'Speed' }
+const DEFAULTS: Record<Setting, number> = {
+  brightness: DEFAULT_BRIGHTNESS,
+  opacity: DEFAULT_OPACITY,
+  speed: DEFAULT_SPEED,
+}
+
+const amountOf = (setting: Setting, value: number) =>
+  setting === 'speed' ? `${value} ${value === 1 ? 'second' : 'seconds'} per color` : `${value}%`
 
 const adjust = async (
   $: EngineInterface,
@@ -150,14 +172,15 @@ const adjust = async (
   const [low, high] = RANGES[setting]
 
   if (value === undefined) {
-    return `${name} is ${current?.[setting] ?? DEFAULTS[setting]}%. Give a number from ${low} to ${high} to change it.`
+    return `${name} is ${amountOf(setting, current?.[setting] ?? DEFAULTS[setting])}. Give a number from ${low} to ${high} to change it.`
   }
   const chosen: SessionLook = { ...(current ?? { color: null }), [setting]: value }
   await $.state.set(look, chosen, { lasts: 'transcript' })
-  const said = `${name} set to ${value}%.`
+  const said = `${name} set to ${amountOf(setting, value)}.`
+  const pattern = chosen.color === null ? undefined : patternOf(chosen)
 
-  if (chosen.color === null || patternOf(chosen) === undefined) {
-    return `${said} It shows when a fade or stripes background is on.`
+  if (pattern === undefined || (setting === 'speed' && !pattern.isMoving)) {
+    return `${said} It shows when a fade or ${setting === 'speed' ? 'moving ' : ''}stripes background is on.`
   }
   const shown = await paint($, chosen)
 
@@ -262,7 +285,7 @@ export const register: Register = on => {
       return next(e)
     }
     const { value } = await $.state.get(look)
-    const source = sceneFor(patternOf(value), value?.brightness)
+    const source = sceneFor(patternOf(value), value?.brightness, value?.speed)
 
     if (source === undefined) {
       return next(e)

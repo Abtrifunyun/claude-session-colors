@@ -29,6 +29,7 @@ claude plugin install session-colors --marketplace Abtrifunyun/claude-session-co
 | `/tint fade sunset` | Uses a preset: rainbow, sunset, ocean, aurora, fire, candy or woods. Presets work with `fade` and `stripes`. |
 | `/tint brightness 60` | Sets how bright the fade or stripes colors are, from 10 to 200. 100 is normal. |
 | `/tint opacity 40` | Sets how solid the chat panel over a fade or stripes is, from 0 to 100. 70 is the default. |
+| `/tint speed 5` | Sets how many seconds each color lasts in a fade or moving stripes, from 1 to 600. 1 is the fastest, 15 is the default. |
 | `/tint list` | Lists every color with a sample of it. |
 | `/tint off` | Goes back to the normal look. |
 

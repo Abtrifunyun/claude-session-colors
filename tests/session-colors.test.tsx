@@ -316,3 +316,44 @@ test('a setting with no background is saved, and a bad one changes nothing', asy
   await $.command.run(typed('fade fire'))
   expect(seen.sets.at(-1)?.backdrop).toEqual({ scene: SCENES.fade, glass: { blur: 0, opacity: 0.3 } })
 })
+
+test('speed is the seconds each color lasts, and keeps through color changes', async ($, on) => {
+  const seen = world(on)
+  const said = async (args: string) => (await $.command.run(typed(args))).text
+
+  await said('fade blue purple')
+  const usual = await sceneOf($, SCENES.fade)
+  expect(usual).toContain('animation-duration:30s')
+  expect(usual).toContain('0.000%{fill:#2f6fd6}26.667%{fill:#2f6fd6}50.000%{fill:#8a4fd6}76.667%{fill:#8a4fd6}100%{fill:#2f6fd6}')
+
+  expect(await said('speed')).toBe('Speed is 15 seconds per color. Give a number from 1 to 600 to change it.')
+  expect(await said('speed 1')).toBe('Speed set to 1 second per color.')
+  expect(await sceneOf($, SCENES.fade)).toBe(usual.replace('animation-duration:30s', 'animation-duration:2s'))
+  expect(seen.sets).toHaveLength(2)
+
+  expect(await said('speed 2s')).toBe('Speed set to 2 seconds per color.')
+  expect(await sceneOf($, SCENES.fade)).toContain('animation-duration:4s')
+
+  await said('stripes rainbow move')
+  const drifting = await sceneOf($, SCENES.stripes)
+  expect(drifting).toContain('animation-duration:12s')
+  expect(drifting).toContain('.d5{animation-delay:-10s}')
+
+  expect(await said('brightness 60')).toBe('Brightness set to 60%.')
+  expect(seen.kept.at(-1)).toMatchObject({ speed: 2, brightness: 60 })
+
+  expect(await said('stripes rainbow')).toBe('Theme set to stripes of red, orange, yellow, green, blue, purple.')
+  expect(await said('speed 600')).toBe(
+    'Speed set to 600 seconds per color. It shows when a fade or moving stripes background is on.',
+  )
+})
+
+test('a bad speed changes nothing', async ($, on) => {
+  const seen = world(on)
+
+  for (const args of ['speed 0', 'speed 601', 'speed 1.5', 'speed -1', 'speed 50%', 'speed fast', 'speed 1 2']) {
+    expect((await $.command.run(typed(args))).text).toBe('Speed takes a whole number of seconds per color, from 1 to 600.')
+  }
+  expect(seen.kept).toHaveLength(0)
+  expect(seen.sets).toHaveLength(0)
+})

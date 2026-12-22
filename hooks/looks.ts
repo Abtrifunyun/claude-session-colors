@@ -179,6 +179,7 @@ export const patternHexes = (pattern: SessionPattern | undefined): string[] =>
 
 export const DEFAULT_BRIGHTNESS = 100
 export const DEFAULT_OPACITY = 70
+export const DEFAULT_SPEED = 15
 
 export const shade = (color: string, brightness: number): `#${string}` => {
   if (brightness < 100) {
@@ -205,29 +206,27 @@ export const lookFor = (look: SessionLook): ThemeSetArgs | undefined => {
   return { colors, backdrop: { scene: SCENES[pattern.kind], glass: { blur: 0, opacity } } }
 }
 
-const HOLD_SECONDS = 15
-const BLEND_SECONDS = 7
+const BLEND_SHARE = 7 / 15
 const FULL = 'width="160" height="100"'
 const OPEN = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice">'
 
 const cycle = (name: string, property: string, colors: readonly string[]) => {
-  const total = colors.length * HOLD_SECONDS
-  const at = (seconds: number) => `${((seconds / total) * 100).toFixed(3)}%`
+  const at = (turn: number) => `${((turn / colors.length) * 100).toFixed(3)}%`
   const frames = colors
-    .map((color, index) => {
-      const start = index * HOLD_SECONDS
-
-      return `${at(start)}{${property}:${color}}${at(start + HOLD_SECONDS - BLEND_SECONDS)}{${property}:${color}}`
-    })
+    .map((color, index) => `${at(index)}{${property}:${color}}${at(index + 1 - BLEND_SHARE)}{${property}:${color}}`)
     .join('')
 
   return `@keyframes ${name}{${frames}100%{${property}:${colors[0]}}}`
 }
 
-const timing = (colors: readonly string[]) =>
-  `animation-duration:${colors.length * HOLD_SECONDS}s;animation-timing-function:ease-in-out;animation-iteration-count:infinite`
+const timing = (colors: readonly string[], speed: number) =>
+  `animation-duration:${colors.length * speed}s;animation-timing-function:ease-in-out;animation-iteration-count:infinite`
 
-export const sceneFor = (pattern: SessionPattern | undefined, brightness = DEFAULT_BRIGHTNESS): string | undefined => {
+export const sceneFor = (
+  pattern: SessionPattern | undefined,
+  brightness = DEFAULT_BRIGHTNESS,
+  speed = DEFAULT_SPEED,
+): string | undefined => {
   const hexes = patternHexes(pattern).map(color => shade(color, brightness))
 
   if (pattern === undefined || hexes.length < 2) {
@@ -236,7 +235,7 @@ export const sceneFor = (pattern: SessionPattern | undefined, brightness = DEFAU
   const [lead = ''] = hexes
 
   if (pattern.kind === 'fade') {
-    const style = `.f{animation-name:f;${timing(hexes)}}${cycle('f', 'fill', hexes)}`
+    const style = `.f{animation-name:f;${timing(hexes, speed)}}${cycle('f', 'fill', hexes)}`
 
     return `${OPEN}<style>${style}</style><rect class="f" ${FULL} fill="${lead}"/></svg>`
   }
@@ -254,8 +253,8 @@ export const sceneFor = (pattern: SessionPattern | undefined, brightness = DEFAU
   if (!pattern.isMoving) {
     return `${OPEN}<defs>${gradient}</defs>${rect}</svg>`
   }
-  const delays = hexes.map((_, index) => `.d${index}{animation-delay:-${index * HOLD_SECONDS}s}`).join('')
-  const style = `.s{animation-name:s;${timing(hexes)}}${delays}${cycle('s', 'stop-color', hexes)}`
+  const delays = hexes.map((_, index) => `.d${index}{animation-delay:-${index * speed}s}`).join('')
+  const style = `.s{animation-name:s;${timing(hexes, speed)}}${delays}${cycle('s', 'stop-color', hexes)}`
 
   return `${OPEN}<defs>${gradient}</defs><style>${style}</style>${rect}</svg>`
 }
